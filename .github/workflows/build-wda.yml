@@ -5,10 +5,17 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Select oldest Xcode
+        run: |
+          OLDEST_XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | head -n 1)
+          echo "Using: $OLDEST_XCODE"
+          sudo xcode-select -s "$OLDEST_XCODE"
+          xcodebuild -version
 
       - name: Build WDA (unsigned)
         run: |
@@ -18,14 +25,16 @@ jobs:
             -sdk iphoneos \
             -configuration Release \
             -derivedDataPath ./build \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY=""
 
-      - name: Package IPA
+      - name: Package IPA (strip dSYM)
         run: |
           mkdir -p Payload
           cp -r ./build/Build/Products/Release-iphoneos/WebDriverAgentRunner-Runner.app Payload/
+          find Payload -name "*.dSYM" -exec rm -rf {} +
           zip -r WebDriverAgent.ipa Payload
 
       - name: Upload IPA
