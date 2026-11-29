@@ -10,13 +10,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Select oldest Xcode
-        run: |
-          OLDEST_XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | head -n 1)
-          echo "Using: $OLDEST_XCODE"
-          sudo xcode-select -s "$OLDEST_XCODE"
-          xcodebuild -version
-
       - name: Build WDA (unsigned)
         run: |
           xcodebuild build-for-testing \
@@ -30,10 +23,13 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY=""
 
-      - name: Package IPA (strip dSYM)
+      - name: Package IPA (strip dSYM & include MTC)
         run: |
           mkdir -p Payload
           cp -r ./build/Build/Products/Release-iphoneos/WebDriverAgentRunner-Runner.app Payload/
+          mkdir -p Payload/WebDriverAgentRunner-Runner.app/Frameworks
+          MTC=$(find "$(xcode-select -p)" -path "*iPhoneOS.platform*" -name "libMainThreadChecker.dylib" 2>/dev/null | head -n 1)
+          if [ -n "$MTC" ]; then cp "$MTC" Payload/WebDriverAgentRunner-Runner.app/Frameworks/; fi
           find Payload -name "*.dSYM" -exec rm -rf {} +
           zip -r WebDriverAgent.ipa Payload
 
